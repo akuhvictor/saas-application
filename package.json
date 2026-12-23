@@ -1,0 +1,21 @@
+{
+  "name": "talentpulse-saas",
+  "version": "1.0.0",
+  "description": "TalentPulse — Production-grade Modern Talent & Hiring SaaS Dashboard with React, Auth, and Stripe Subscriptions",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx serve .",
+    "dev": "npx serve ."
+  },
+  "keywords": [
+    "react",
+    "saas",
+    "dashboard",
+    "stripe",
+    "authentication",
+    "hiring",
+    "portfolio-2026"
+  ],
+  "author": "Victor",
+  "license": "MIT"
+}

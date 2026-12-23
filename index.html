@@ -1,0 +1,2226 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+
+  <title>TalentPulse — Modern Talent & Hiring SaaS Dashboard (2026)</title>
+  <meta name="description" content="Production-grade Technical Talent & Hiring SaaS dashboard with authentication, interactive candidate pipeline, real human photography, and Stripe subscription billing." />
+  <meta name="author" content="Victor" />
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+
+  <!-- CSS Design System & Stylesheets -->
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/pipeline.css" />
+  <link rel="stylesheet" href="css/modals.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+
+  <!-- Local Libraries (100% Offline & Compatible with file:/// double-click) -->
+  <script src="js/lib/react.production.min.js"></script>
+  <script src="js/lib/react-dom.production.min.js"></script>
+  <script src="js/lib/babel.min.js"></script>
+
+  <!-- Fallback to CDN if opened over network and local files are absent -->
+  <script>
+    if (!window.React) {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"><\/script>');
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"><\/script>');
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"><\/script>');
+    }
+  </script>
+</head>
+<body>
+  <!-- React Root Container -->
+  <div id="root">
+    <div style="min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: #090d16; color: #f8fafc; font-family: sans-serif; gap: 16px;">
+      <div style="width: 44px; height: 44px; border: 3px solid rgba(99, 102, 241, 0.2); border-top-color: #6366f1; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+      <div style="font-weight: 700; font-size: 1.1rem; letter-spacing: -0.02em;">Loading TalentPulse SaaS...</div>
+      <style>
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+      </style>
+    </div>
+  </div>
+
+  <!-- Data Layer (Regular script tags load fine on file:///) -->
+  <script src="js/data/candidates.js"></script>
+  <script src="js/data/plans.js"></script>
+
+  <!-- Inline Babel React Application (Zero XHR/CORS issues on file:///) -->
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    /* ==========================================================================
+       1. Toast Notifications Component
+       ========================================================================== */
+    function ToastContainer({ toasts, onDismiss }) {
+      if (!toasts || toasts.length === 0) return null;
+
+      return (
+        <div className="toast-container" aria-live="polite">
+          {toasts.map((toast) => (
+            <div key={toast.id} className={`toast-message ${toast.type || "info"}`}>
+              <div className="toast-icon">
+                {toast.type === "success" && (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                  </svg>
+                )}
+                {toast.type === "warning" && (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                  </svg>
+                )}
+                {toast.type === "info" && (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                  </svg>
+                )}
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 600, fontSize: "0.88rem" }}>{toast.title}</div>
+                {toast.message && <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>{toast.message}</div>}
+              </div>
+              <button
+                onClick={() => onDismiss(toast.id)}
+                style={{ color: "var(--text-muted)", padding: "4px" }}
+                aria-label="Dismiss toast"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    /* ==========================================================================
+       2. Top Navbar Component
+       ========================================================================== */
+    function Navbar({
+      currentTheme,
+      onToggleTheme,
+      currentUser,
+      currentPlan,
+      searchQuery,
+      onSearchChange,
+      onOpenBilling,
+      onOpenAuth,
+      onToggleMobileSidebar
+    }) {
+      return (
+        <header className="app-navbar">
+          <div className="navbar-left">
+            <button
+              className="mobile-menu-toggle"
+              onClick={onToggleMobileSidebar}
+              aria-label="Toggle navigation menu"
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+              </svg>
+            </button>
+
+            <div className="navbar-search">
+              <span
+                className="search-icon-left"
+                onClick={() => {
+                  const el = document.querySelector(".navbar-search .search-input");
+                  if (el) el.focus();
+                }}
+                style={{ cursor: "pointer" }}
+                title="Search candidates or skills"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+              </span>
+              <input
+                type="text"
+                className="search-input"
+                placeholder="Search candidates or skills..."
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  className="search-clear-btn"
+                  onClick={() => onSearchChange("")}
+                  title="Clear search query"
+                  aria-label="Clear search"
+                >
+                  ×
+                </button>
+              ) : (
+                <span className="search-shortcut-kbd">/</span>
+              )}
+            </div>
+          </div>
+
+          <div className="navbar-right">
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <span className={`badge ${currentPlan.id === "plan_pro" ? "badge-primary" : currentPlan.id === "plan_enterprise" ? "badge-emerald" : "badge-amber"}`}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                </svg>
+                <span className="nav-plan-label">{currentPlan.name}</span>
+              </span>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={onOpenBilling}
+                title="Manage Subscriptions with Stripe"
+              >
+                {currentPlan.id === "plan_free" ? "Upgrade" : "Billing"}
+              </button>
+            </div>
+
+            <button
+              className="theme-toggle-btn"
+              onClick={onToggleTheme}
+              aria-label="Toggle theme mode"
+              title={`Switch to ${currentTheme === "dark" ? "light" : "dark"} mode`}
+            >
+              {currentTheme === "dark" ? (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2">
+                  <circle cx="12" cy="12" r="5"></circle>
+                  <line x1="12" y1="1" x2="12" y2="3"></line>
+                  <line x1="12" y1="21" x2="12" y2="23"></line>
+                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                  <line x1="1" y1="12" x2="3" y2="12"></line>
+                  <line x1="21" y1="12" x2="23" y2="12"></line>
+                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                </svg>
+              ) : (
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+              )}
+            </button>
+
+            <button
+              className="user-profile-btn"
+              onClick={onOpenAuth}
+              title="Account & Persona Switcher"
+            >
+              <img
+                src={currentUser.avatar}
+                alt={currentUser.name}
+                className="user-avatar-img"
+              />
+              <div style={{ textAlign: "left" }}>
+                <span className="user-name-label">{currentUser.name}</span>
+                <span className="user-role-label">{currentUser.role}</span>
+              </div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+          </div>
+        </header>
+      );
+    }
+
+    /* ==========================================================================
+       3. Sidebar Navigation Component
+       ========================================================================== */
+    function Sidebar({
+      activeNav,
+      onSelectNav,
+      candidatesCount,
+      currentPlan,
+      onOpenBilling,
+      mobileOpen,
+      onCloseMobile
+    }) {
+      const maxCandidates = currentPlan.limits.candidates === "Unlimited" ? 100 : currentPlan.limits.candidates;
+      const usagePercent = currentPlan.limits.candidates === "Unlimited" 
+        ? Math.min(Math.round((candidatesCount / 50) * 100), 100)
+        : Math.min(Math.round((candidatesCount / maxCandidates) * 100), 100);
+
+      return (
+        <React.Fragment>
+          {mobileOpen && <div className="sidebar-backdrop" onClick={onCloseMobile}></div>}
+          <aside className={`app-sidebar ${mobileOpen ? "mobile-open" : ""}`}>
+            <div className="sidebar-header">
+              <div className="brand-logo-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+                </svg>
+              </div>
+              <div>
+                <span className="brand-text">TalentPulse</span>
+                <span className="brand-badge" style={{ marginLeft: "6px" }}>2026 SaaS</span>
+              </div>
+              <button
+                className="sidebar-close-mobile"
+                onClick={onCloseMobile}
+                aria-label="Close menu"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+
+            <nav className="sidebar-nav">
+              <div className="nav-section-title">Hiring Workspace</div>
+
+              <a
+                href="#pipeline"
+                className={`nav-item ${activeNav === "pipeline" ? "active" : ""}`}
+                onClick={(e) => { e.preventDefault(); onSelectNav("pipeline"); }}
+              >
+                <div className="nav-item-left">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="3" width="7" height="7"></rect>
+                    <rect x="14" y="3" width="7" height="7"></rect>
+                    <rect x="14" y="14" width="7" height="7"></rect>
+                    <rect x="3" y="14" width="7" height="7"></rect>
+                  </svg>
+                  <span>Candidates Pipeline</span>
+                </div>
+                <span className="nav-counter">{candidatesCount}</span>
+              </a>
+
+              <a
+                href="#interviews"
+                className={`nav-item ${activeNav === "interviews" ? "active" : ""}`}
+                onClick={(e) => { e.preventDefault(); onSelectNav("interviews"); }}
+              >
+                <div className="nav-item-left">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                  </svg>
+                  <span>Interview Schedule</span>
+                </div>
+                <span className="nav-counter">4</span>
+              </a>
+
+              <a
+                href="#analytics"
+                className={`nav-item ${activeNav === "analytics" ? "active" : ""}`}
+                onClick={(e) => { e.preventDefault(); onSelectNav("analytics"); }}
+              >
+                <div className="nav-item-left">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <line x1="18" y1="20" x2="18" y2="10"></line>
+                    <line x1="12" y1="20" x2="12" y2="4"></line>
+                    <line x1="6" y1="20" x2="6" y2="14"></line>
+                  </svg>
+                  <span>Talent Analytics</span>
+                </div>
+              </a>
+
+              <div className="nav-section-title">Finance & Account</div>
+
+              <a
+                href="#billing"
+                className={`nav-item ${activeNav === "billing" ? "active" : ""}`}
+                onClick={(e) => { e.preventDefault(); onOpenBilling(); }}
+              >
+                <div className="nav-item-left">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+                    <line x1="1" y1="10" x2="23" y2="10"></line>
+                  </svg>
+                  <span>Stripe Subscriptions</span>
+                </div>
+                <span className="badge badge-primary" style={{ fontSize: "0.65rem" }}>Stripe</span>
+              </a>
+
+              <a
+                href="#team"
+                className={`nav-item ${activeNav === "team" ? "active" : ""}`}
+                onClick={(e) => { e.preventDefault(); onSelectNav("team"); }}
+              >
+                <div className="nav-item-left">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                  </svg>
+                  <span>Hiring Team</span>
+                </div>
+                <span className="nav-counter">6</span>
+              </a>
+            </nav>
+
+            <div className="sidebar-subscription-box">
+              <div className="sub-box-header">
+                <span className="sub-plan-name">{currentPlan.name} Plan</span>
+                <span className="badge badge-emerald" style={{ fontSize: "0.65rem" }}>Active</span>
+              </div>
+
+              <div className="sub-progress-bar">
+                <div className="sub-progress-fill" style={{ width: `${usagePercent}%` }}></div>
+              </div>
+
+              <div className="sub-usage-text">
+                {candidatesCount} of {currentPlan.limits.candidates} active candidates
+              </div>
+
+              <button
+                className="btn btn-primary btn-sm"
+                style={{ width: "100%", marginTop: "4px" }}
+                onClick={onOpenBilling}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                </svg>
+                Manage Subscription
+              </button>
+            </div>
+          </aside>
+        </React.Fragment>
+      );
+    }
+
+    /* ==========================================================================
+       4. Metrics & KPI Cards Component
+       ========================================================================== */
+    function Metrics({ candidates, onOpenAddCandidate, onExportCSV }) {
+      const total = candidates.length;
+      const inInterview = candidates.filter((c) => c.stage === "interview").length;
+
+      return (
+        <div>
+          <div className="content-header">
+            <div className="header-title-area">
+              <h1>Technical Talent Pipeline</h1>
+              <div className="header-subtitle">
+                Active engineering candidate evaluations, interviews, and pipeline throughput.
+              </div>
+            </div>
+
+            <div className="header-action-group">
+              <button
+                className="btn btn-secondary"
+                onClick={onExportCSV}
+                title="Download Candidate CSV report"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                Export CSV
+              </button>
+
+              <button
+                className="btn btn-primary"
+                onClick={onOpenAddCandidate}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                Add Candidate
+              </button>
+            </div>
+          </div>
+
+          <div className="metrics-grid" style={{ marginTop: "20px" }}>
+            <div className="metric-card">
+              <div className="metric-top">
+                <div className="metric-icon-box indigo">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                  </svg>
+                </div>
+                <span className="metric-trend-pill trend-up">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <polyline points="18 15 12 9 6 15"></polyline>
+                  </svg>
+                  +14.2%
+                </span>
+              </div>
+              <div>
+                <div className="metric-value">{total}</div>
+                <div className="metric-label">Active Applicants</div>
+              </div>
+            </div>
+
+            <div className="metric-card">
+              <div className="metric-top">
+                <div className="metric-icon-box sky">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 14 14"></polyline>
+                  </svg>
+                </div>
+                <span className="metric-trend-pill trend-up">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <polyline points="18 15 12 9 6 15"></polyline>
+                  </svg>
+                  High Focus
+                </span>
+              </div>
+              <div>
+                <div className="metric-value">{inInterview} Active</div>
+                <div className="metric-label">Technical Screenings</div>
+              </div>
+            </div>
+
+            <div className="metric-card">
+              <div className="metric-top">
+                <div className="metric-icon-box amber">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <line x1="18" y1="20" x2="18" y2="10"></line>
+                    <line x1="12" y1="20" x2="12" y2="4"></line>
+                    <line x1="6" y1="20" x2="6" y2="14"></line>
+                  </svg>
+                </div>
+                <span className="metric-trend-pill trend-up">-3.4 Days</span>
+              </div>
+              <div>
+                <div className="metric-value">17.8 Days</div>
+                <div className="metric-label">Median Time-to-Hire</div>
+              </div>
+            </div>
+
+            <div className="metric-card">
+              <div className="metric-top">
+                <div className="metric-icon-box emerald">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                  </svg>
+                </div>
+                <span className="metric-trend-pill trend-up">+4.8% YoY</span>
+              </div>
+              <div>
+                <div className="metric-value">92.4%</div>
+                <div className="metric-label">Offer Acceptance Rate</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* ==========================================================================
+       5. Candidate Pipeline Component (Kanban & Table)
+       ========================================================================== */
+    function Pipeline({
+      candidates,
+      searchQuery,
+      onSearchChange,
+      departmentFilter,
+      onDepartmentChange,
+      stageFilter,
+      onStageChange,
+      viewMode,
+      onViewModeChange,
+      onSelectCandidate,
+      onMoveCandidateStage
+    }) {
+      const STAGES = [
+        { key: "applied", label: "Applied", dotClass: "dot-applied" },
+        { key: "screening", label: "Screening", dotClass: "dot-screening" },
+        { key: "interview", label: "Interview", dotClass: "dot-interview" },
+        { key: "offer", label: "Offer", dotClass: "dot-offer" },
+        { key: "hired", label: "Hired", dotClass: "dot-hired" }
+      ];
+
+      const DEPARTMENTS = ["All", "Engineering", "Design", "Infrastructure", "Leadership", "Data & AI", "Quality"];
+
+      const trimmedQuery = (searchQuery || "").trim().toLowerCase();
+      const isSearching = trimmedQuery.length > 0;
+
+      const filteredCandidates = candidates.filter((c) => {
+        const skillsList = Array.isArray(c.skills)
+          ? c.skills
+          : typeof c.skills === "string"
+          ? c.skills.split(",").map((s) => s.trim())
+          : [];
+
+        const matchesSearch = !isSearching || (
+          (c.name && c.name.toLowerCase().includes(trimmedQuery)) ||
+          (c.role && c.role.toLowerCase().includes(trimmedQuery)) ||
+          (c.department && c.department.toLowerCase().includes(trimmedQuery)) ||
+          (c.location && c.location.toLowerCase().includes(trimmedQuery)) ||
+          (c.email && c.email.toLowerCase().includes(trimmedQuery)) ||
+          (c.summary && c.summary.toLowerCase().includes(trimmedQuery)) ||
+          skillsList.some((s) => s.toLowerCase().includes(trimmedQuery))
+        );
+
+        const matchesDept = departmentFilter === "All" || c.department === departmentFilter;
+        // When searching, let user discover candidates regardless of stage filter
+        const matchesStage = isSearching ? true : (stageFilter === "all" || c.stage === stageFilter);
+
+        return matchesSearch && matchesDept && matchesStage;
+      });
+
+      const getStageBadgeClass = (stage) => {
+        switch (stage) {
+          case "applied": return "badge-amber";
+          case "screening": return "badge-sky";
+          case "interview": return "badge-primary";
+          case "offer": return "badge-amber";
+          case "hired": return "badge-emerald";
+          default: return "badge-primary";
+        }
+      };
+
+      return (
+        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+          <div className="pipeline-controls">
+            <div className="filter-left-group">
+              <div className="pipeline-search-bar">
+                <span className="pipeline-search-icon">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                </span>
+                <input
+                  type="text"
+                  className="pipeline-search-input"
+                  placeholder="Search candidate, role, skill (e.g. React)..."
+                  value={searchQuery}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="pipeline-search-clear-btn"
+                    onClick={() => onSearchChange("")}
+                    title="Clear search query"
+                    aria-label="Clear search"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+
+              <select
+                className="department-select"
+                value={departmentFilter}
+                onChange={(e) => onDepartmentChange(e.target.value)}
+              >
+                {DEPARTMENTS.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept === "All" ? "All Departments" : dept}
+                  </option>
+                ))}
+              </select>
+
+              <div className="filter-pills">
+                <button
+                  className={`filter-pill-btn ${stageFilter === "all" ? "active" : ""}`}
+                  onClick={() => onStageChange("all")}
+                >
+                  All ({filteredCandidates.length})
+                </button>
+                {STAGES.map((s) => {
+                  const count = filteredCandidates.filter((c) => c.stage === s.key).length;
+                  return (
+                    <button
+                      key={s.key}
+                      className={`filter-pill-btn ${stageFilter === s.key ? "active" : ""}`}
+                      onClick={() => onStageChange(s.key)}
+                    >
+                      {s.label} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="view-toggle-group">
+              <button
+                className={`view-btn ${viewMode === "kanban" ? "active" : ""}`}
+                onClick={() => onViewModeChange("kanban")}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="3" y="3" width="7" height="18" rx="1"></rect>
+                  <rect x="14" y="3" width="7" height="10" rx="1"></rect>
+                </svg>
+                Board
+              </button>
+              <button
+                className={`view-btn ${viewMode === "table" ? "active" : ""}`}
+                onClick={() => onViewModeChange("table")}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="8" y1="6" x2="21" y2="6"></line>
+                  <line x1="8" y1="12" x2="21" y2="12"></line>
+                  <line x1="8" y1="18" x2="21" y2="18"></line>
+                  <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                  <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                  <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                </svg>
+                Table
+              </button>
+            </div>
+          </div>
+
+          {isSearching && (
+            <div className="search-status-bar">
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <span>Found <strong>{filteredCandidates.length}</strong> {filteredCandidates.length === 1 ? "candidate" : "candidates"} matching "<strong>{searchQuery}</strong>"</span>
+                {departmentFilter !== "All" && <span>in <em>{departmentFilter}</em></span>}
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onSearchChange("")}
+                style={{ fontSize: "0.78rem", padding: "4px 10px" }}
+              >
+                Clear Search
+              </button>
+            </div>
+          )}
+
+          {isSearching && filteredCandidates.length === 0 ? (
+            <div className="search-empty-banner">
+              <div className="search-empty-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  <line x1="8" y1="8" x2="14" y2="14"></line>
+                  <line x1="14" y1="8" x2="8" y2="14"></line>
+                </svg>
+              </div>
+              <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--text-primary)" }}>
+                No candidates found matching "{searchQuery}"
+              </div>
+              <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", maxWidth: "480px" }}>
+                Try searching for specific skills (such as <em>React</em>, <em>TypeScript</em>, <em>Python</em>, <em>AWS</em>, or <em>Kubernetes</em>), or clearing the department filter.
+              </p>
+              <div style={{ display: "flex", gap: "10px", marginTop: "4px" }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    onSearchChange("");
+                    onDepartmentChange("All");
+                  }}
+                >
+                  Reset Search & Filters
+                </button>
+              </div>
+            </div>
+          ) : viewMode === "kanban" ? (
+            <div className="kanban-board">
+              {STAGES.map((stageObj, stageIndex) => {
+                const stageCandidates = filteredCandidates.filter((c) => c.stage === stageObj.key);
+
+                return (
+                  <div key={stageObj.key} className="kanban-column">
+                    <div className="column-header">
+                      <div className="col-header-left">
+                        <span className={`col-status-dot ${stageObj.dotClass}`}></span>
+                        <span className="column-title">{stageObj.label}</span>
+                      </div>
+                      <span className="column-badge">{stageCandidates.length}</span>
+                    </div>
+
+                    <div className="column-cards-container">
+                      {stageCandidates.length === 0 ? (
+                        <div style={{ textAlign: "center", padding: "30px 10px", color: "var(--text-muted)", fontSize: "0.82rem" }}>
+                          No candidates in {stageObj.label.toLowerCase()}
+                        </div>
+                      ) : (
+                        stageCandidates.map((cand) => (
+                          <div
+                            key={cand.id}
+                            className="candidate-card"
+                            onClick={() => onSelectCandidate(cand)}
+                          >
+                            <div className="candidate-card-header">
+                              <img
+                                src={cand.avatar}
+                                alt={cand.name}
+                                className="candidate-avatar"
+                                loading="lazy"
+                              />
+                              <div className="candidate-info">
+                                <div className="candidate-name">{cand.name}</div>
+                                <div className="candidate-role">{cand.role}</div>
+                              </div>
+                              <div className="match-score-badge">
+                                ⚡ {cand.matchScore}%
+                              </div>
+                            </div>
+
+                            <div className="candidate-meta-row">
+                              <span>{cand.department}</span>
+                              <span>{cand.experience}</span>
+                              <span style={{ fontWeight: 600 }}>{cand.salaryExpectation.split(" - ")[0]}</span>
+                            </div>
+
+                            <div className="candidate-tags-container">
+                              {cand.skills.slice(0, 3).map((skill) => (
+                                <span key={skill} className="candidate-tag">{skill}</span>
+                              ))}
+                              {cand.skills.length > 3 && (
+                                <span className="candidate-tag">+{cand.skills.length - 3}</span>
+                              )}
+                            </div>
+
+                            <div
+                              className="candidate-card-actions"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {stageIndex > 0 ? (
+                                <button
+                                  className="stage-move-btn"
+                                  onClick={() => onMoveCandidateStage(cand.id, STAGES[stageIndex - 1].key)}
+                                  title={`Move to ${STAGES[stageIndex - 1].label}`}
+                                >
+                                  ← {STAGES[stageIndex - 1].label}
+                                </button>
+                              ) : (
+                                <span></span>
+                              )}
+
+                              {stageIndex < STAGES.length - 1 && (
+                                <button
+                                  className="stage-move-btn"
+                                  onClick={() => onMoveCandidateStage(cand.id, STAGES[stageIndex + 1].key)}
+                                  title={`Advance to ${STAGES[stageIndex + 1].label}`}
+                                >
+                                  {STAGES[stageIndex + 1].label} →
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="table-view-container">
+              <table className="candidates-table">
+                <thead>
+                  <tr>
+                    <th>Candidate</th>
+                    <th>Role & Department</th>
+                    <th>AI Match Score</th>
+                    <th>Stage</th>
+                    <th>Experience & Salary</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredCandidates.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" style={{ textAlign: "center", padding: "40px", color: "var(--text-muted)" }}>
+                        No candidates found matching the selected filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredCandidates.map((cand) => (
+                      <tr key={cand.id} onClick={() => onSelectCandidate(cand)}>
+                        <td>
+                          <div className="table-candidate-cell">
+                            <img src={cand.avatar} alt={cand.name} className="candidate-avatar" style={{ width: "36px", height: "36px" }} />
+                            <div>
+                              <div className="table-candidate-name">{cand.name}</div>
+                              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{cand.email}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="table-candidate-name">{cand.role}</div>
+                          <div className="table-candidate-role">{cand.department}</div>
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                            <div style={{ flex: 1, width: "70px", height: "6px", backgroundColor: "var(--border-medium)", borderRadius: "999px", overflow: "hidden" }}>
+                              <div style={{ width: `${cand.matchScore}%`, height: "100%", background: "linear-gradient(90deg, #6366f1, #10b981)" }}></div>
+                            </div>
+                            <span style={{ fontWeight: 700, fontSize: "0.8rem" }}>{cand.matchScore}%</span>
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`badge ${getStageBadgeClass(cand.stage)}`}>
+                            {cand.stage.toUpperCase()}
+                          </span>
+                        </td>
+                        <td>
+                          <div style={{ fontSize: "0.82rem" }}>{cand.experience}</div>
+                          <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{cand.salaryExpectation}</div>
+                        </td>
+                        <td>
+                          <button
+                            className="btn btn-secondary btn-sm"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectCandidate(cand);
+                            }}
+                          >
+                            Review
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    /* ==========================================================================
+       6. Candidate Slide-out Drawer Component
+       ========================================================================== */
+    function CandidateDrawer({
+      candidate,
+      onClose,
+      onUpdateStage,
+      onAddNote,
+      currentUser
+    }) {
+      const [newNoteText, setNewNoteText] = useState("");
+
+      if (!candidate) return null;
+
+      const handleNoteSubmit = (e) => {
+        e.preventDefault();
+        if (!newNoteText.trim()) return;
+
+        onAddNote(candidate.id, {
+          author: currentUser.name,
+          date: "Just now",
+          text: newNoteText.trim()
+        });
+
+        setNewNoteText("");
+      };
+
+      return (
+        <div className="drawer-overlay" onClick={onClose}>
+          <div className="candidate-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-hero-header">
+              <button
+                onClick={onClose}
+                className="modal-close-btn"
+                style={{ position: "absolute", top: "18px", right: "18px" }}
+                aria-label="Close drawer"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+
+              <div className="drawer-avatar-row">
+                <img
+                  src={candidate.avatar}
+                  alt={candidate.name}
+                  className="drawer-avatar-lg"
+                />
+                <div className="drawer-title-col">
+                  <h2 className="drawer-name">{candidate.name}</h2>
+                  <div className="drawer-role">{candidate.role}</div>
+                  <div style={{ marginTop: "6px", display: "flex", gap: "8px", alignItems: "center" }}>
+                    <span className="badge badge-primary">{candidate.department}</span>
+                    <span className="match-score-badge">⚡ {candidate.matchScore}% Match Score</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="drawer-section" style={{ backgroundColor: "var(--bg-subtle)" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
+                <span style={{ fontWeight: 600, fontSize: "0.85rem" }}>Current Hiring Stage:</span>
+                <select
+                  className="form-input"
+                  style={{ width: "auto", padding: "6px 12px", fontSize: "0.85rem", fontWeight: 600 }}
+                  value={candidate.stage}
+                  onChange={(e) => onUpdateStage(candidate.id, e.target.value)}
+                >
+                  <option value="applied">Applied</option>
+                  <option value="screening">Screening</option>
+                  <option value="interview">Interview</option>
+                  <option value="offer">Offer</option>
+                  <option value="hired">Hired</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="drawer-section">
+              <div className="drawer-section-title">Candidate Details</div>
+              <div className="form-grid-2" style={{ fontSize: "0.85rem" }}>
+                <div>
+                  <div style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>Email Address</div>
+                  <div style={{ fontWeight: 600 }}>{candidate.email}</div>
+                </div>
+                <div>
+                  <div style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>Phone Number</div>
+                  <div style={{ fontWeight: 600 }}>{candidate.phone}</div>
+                </div>
+                <div>
+                  <div style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>Experience</div>
+                  <div style={{ fontWeight: 600 }}>{candidate.experience}</div>
+                </div>
+                <div>
+                  <div style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>Location</div>
+                  <div style={{ fontWeight: 600 }}>{candidate.location}</div>
+                </div>
+                <div style={{ gridColumn: "span 2" }}>
+                  <div style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>Salary Expectation</div>
+                  <div style={{ fontWeight: 600, color: "var(--accent-emerald)" }}>{candidate.salaryExpectation}</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="drawer-section">
+              <div className="drawer-section-title">Professional Summary</div>
+              <p style={{ fontSize: "0.88rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
+                {candidate.summary}
+              </p>
+
+              <div style={{ marginTop: "10px" }}>
+                <div style={{ color: "var(--text-muted)", fontSize: "0.75rem", marginBottom: "6px" }}>Technical Skills</div>
+                <div className="candidate-tags-container">
+                  {candidate.skills.map((skill) => (
+                    <span key={skill} className="candidate-tag" style={{ fontSize: "0.8rem", padding: "4px 8px" }}>
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="drawer-section" style={{ flex: 1 }}>
+              <div className="drawer-section-title">Hiring Team Notes ({candidate.notes ? candidate.notes.length : 0})</div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "4px" }}>
+                {candidate.notes && candidate.notes.length > 0 ? (
+                  candidate.notes.map((note, idx) => (
+                    <div key={idx} style={{ padding: "10px", backgroundColor: "var(--bg-subtle)", borderRadius: "var(--radius-md)", border: "1px solid var(--border-subtle)" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem", color: "var(--text-muted)", marginBottom: "4px" }}>
+                        <span style={{ fontWeight: 600, color: "var(--text-primary)" }}>{note.author}</span>
+                        <span>{note.date}</span>
+                      </div>
+                      <div style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>{note.text}</div>
+                    </div>
+                  ))
+                ) : (
+                  <div style={{ fontSize: "0.82rem", color: "var(--text-muted)", fontStyle: "italic" }}>
+                    No notes logged yet. Be the first to add feedback!
+                  </div>
+                )}
+              </div>
+
+              <form onSubmit={handleNoteSubmit} style={{ marginTop: "14px" }}>
+                <textarea
+                  className="form-input"
+                  rows="3"
+                  placeholder={`Add notes on ${candidate.name}...`}
+                  value={newNoteText}
+                  onChange={(e) => setNewNoteText(e.target.value)}
+                  style={{ resize: "vertical" }}
+                ></textarea>
+                <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "8px" }}>
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    Add Note
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* ==========================================================================
+       7. Add Candidate Modal Component
+       ========================================================================== */
+    function AddCandidateModal({ isOpen, onClose, onAddCandidate }) {
+      const PRESET_AVATARS = [
+        { label: "Avatar 1 (Woman)", url: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80" },
+        { label: "Avatar 2 (Man)", url: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80" },
+        { label: "Avatar 3 (Woman)", url: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80" },
+        { label: "Avatar 4 (Man)", url: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80" }
+      ];
+
+      const [formData, setFormData] = useState({
+        name: "",
+        role: "",
+        department: "Engineering",
+        experience: "4+ years",
+        location: "Remote",
+        salaryExpectation: "$130,000 - $150,000",
+        email: "",
+        phone: "+1 (555) 019-2834",
+        skills: "React, TypeScript, CSS",
+        summary: "",
+        avatar: PRESET_AVATARS[0].url
+      });
+
+      if (!isOpen) return null;
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!formData.name.trim() || !formData.role.trim() || !formData.email.trim()) {
+          alert("Please fill in candidate name, role, and email.");
+          return;
+        }
+
+        const newCandidate = {
+          id: `cand-${Date.now()}`,
+          name: formData.name.trim(),
+          role: formData.role.trim(),
+          department: formData.department,
+          experience: formData.experience,
+          location: formData.location,
+          salaryExpectation: formData.salaryExpectation,
+          email: formData.email.trim(),
+          phone: formData.phone,
+          skills: formData.skills.split(",").map((s) => s.trim()).filter(Boolean),
+          summary: formData.summary.trim() || "Experienced technical specialist with demonstrated impact in previous roles.",
+          avatar: formData.avatar,
+          stage: "applied",
+          matchScore: Math.floor(Math.random() * 11) + 89,
+          appliedDate: "Just now",
+          notes: [],
+          interviews: []
+        };
+
+        onAddCandidate(newCandidate);
+        onClose();
+      };
+
+      return (
+        <div className="modal-overlay" onClick={onClose}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div className="modal-title">Add Candidate to Pipeline</div>
+              <button className="modal-close-btn" onClick={onClose} aria-label="Close modal">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit}>
+              <div className="modal-body">
+                <div>
+                  <label className="input-label">Select Candidate Profile Photo (Real Human Photography)</label>
+                  <div style={{ display: "flex", gap: "12px", marginTop: "8px" }}>
+                    {PRESET_AVATARS.map((item, idx) => (
+                      <img
+                        key={idx}
+                        src={item.url}
+                        alt={item.label}
+                        onClick={() => setFormData({ ...formData, avatar: item.url })}
+                        style={{
+                          width: "52px",
+                          height: "52px",
+                          borderRadius: "9999px",
+                          objectFit: "cover",
+                          cursor: "pointer",
+                          border: formData.avatar === item.url ? "3px solid var(--primary)" : "2px solid transparent",
+                          boxShadow: formData.avatar === item.url ? "var(--shadow-glow)" : "none",
+                          transition: "all 150ms ease"
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="form-grid-2">
+                  <div className="input-group">
+                    <label className="input-label">Full Name *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      required
+                      placeholder="e.g. Maya Lin"
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="input-group">
+                    <label className="input-label">Target Role *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      required
+                      placeholder="e.g. Senior Frontend Engineer"
+                      value={formData.role}
+                      onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-grid-2">
+                  <div className="input-group">
+                    <label className="input-label">Department</label>
+                    <select
+                      className="form-input"
+                      value={formData.department}
+                      onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                    >
+                      <option value="Engineering">Engineering</option>
+                      <option value="Design">Design</option>
+                      <option value="Infrastructure">Infrastructure</option>
+                      <option value="Leadership">Leadership</option>
+                      <option value="Data & AI">Data & AI</option>
+                      <option value="Quality">Quality</option>
+                    </select>
+                  </div>
+
+                  <div className="input-group">
+                    <label className="input-label">Work Experience</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. 5 years"
+                      value={formData.experience}
+                      onChange={(e) => setFormData({ ...formData, experience: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-grid-2">
+                  <div className="input-group">
+                    <label className="input-label">Email Address *</label>
+                    <input
+                      type="email"
+                      className="form-input"
+                      required
+                      placeholder="name@example.com"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    />
+                  </div>
+
+                  <div className="input-group">
+                    <label className="input-label">Location</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. New York, NY (Remote)"
+                      value={formData.location}
+                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="input-group">
+                  <label className="input-label">Skills (comma separated)</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="React, TypeScript, GraphQL, CSS"
+                    value={formData.skills}
+                    onChange={(e) => setFormData({ ...formData, skills: e.target.value })}
+                  />
+                </div>
+
+                <div className="input-group" style={{ marginBottom: 0 }}>
+                  <label className="input-label">Brief Background / Summary</label>
+                  <textarea
+                    className="form-input"
+                    rows="2"
+                    placeholder="Key accomplishments and career focus..."
+                    value={formData.summary}
+                    onChange={(e) => setFormData({ ...formData, summary: e.target.value })}
+                  ></textarea>
+                </div>
+              </div>
+
+              <div className="modal-footer">
+                <button type="button" className="btn btn-secondary" onClick={onClose}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  Add Candidate
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    /* ==========================================================================
+       8. Auth & Persona Switcher Modal Component
+       ========================================================================== */
+    function AuthModal({ isOpen, onClose, currentUser, onLogin, onLogout }) {
+      const [tab, setTab] = useState("signin");
+      const [email, setEmail] = useState("");
+      const [password, setPassword] = useState("");
+      const [showPassword, setShowPassword] = useState(false);
+
+      const DEMO_PERSONAS = [
+        {
+          id: "user-victor",
+          name: "Victor Doe",
+          role: "Lead Technical Recruiter",
+          avatar: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80",
+          planId: "plan_pro",
+          badge: "Pro Plan Member"
+        },
+        {
+          id: "user-jordan",
+          name: "Jordan Taylor",
+          role: "VP of Engineering & Hiring Lead",
+          avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
+          planId: "plan_enterprise",
+          badge: "Enterprise Admin"
+        },
+        {
+          id: "user-guest",
+          name: "Guest Recruiter",
+          role: "Trial Hiring Specialist",
+          avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
+          planId: "plan_free",
+          badge: "Free Starter Tier"
+        }
+      ];
+
+      if (!isOpen) return null;
+
+      const handleCustomSubmit = (e) => {
+        e.preventDefault();
+        if (!email.trim() || !password.trim()) {
+          alert("Please enter both email and password.");
+          return;
+        }
+
+        const customUser = {
+          id: `user-${Date.now()}`,
+          name: email.split("@")[0].replace(".", " ").replace(/\b\w/g, (l) => l.toUpperCase()),
+          role: tab === "signin" ? "Recruiting Specialist" : "New Talent Lead",
+          email: email.trim(),
+          avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
+          planId: "plan_pro"
+        };
+
+        onLogin(customUser);
+        onClose();
+      };
+
+      return (
+        <div className="modal-overlay" onClick={onClose}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <div className="modal-title">TalentPulse Authentication</div>
+                <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                  Current User: <strong>{currentUser.name}</strong> ({currentUser.role})
+                </div>
+              </div>
+              <button className="modal-close-btn" onClick={onClose} aria-label="Close modal">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+
+            <div className="modal-body">
+              <div>
+                <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: "8px" }}>
+                  ⚡ 1-Click Demo Personas (Instant Login)
+                </div>
+                <div className="demo-personas-box">
+                  {DEMO_PERSONAS.map((persona) => (
+                    <div
+                      key={persona.id}
+                      className="demo-persona-card"
+                      onClick={() => {
+                        onLogin(persona);
+                        onClose();
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                        <img
+                          src={persona.avatar}
+                          alt={persona.name}
+                          style={{ width: "38px", height: "38px", borderRadius: "999px", objectFit: "cover" }}
+                        />
+                        <div>
+                          <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{persona.name}</div>
+                          <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>{persona.role}</div>
+                        </div>
+                      </div>
+                      <span className={`badge ${persona.planId === "plan_pro" ? "badge-primary" : persona.planId === "plan_enterprise" ? "badge-emerald" : "badge-amber"}`} style={{ fontSize: "0.7rem" }}>
+                        {persona.badge}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: "12px", margin: "4px 0" }}>
+                <div style={{ flex: 1, height: "1px", backgroundColor: "var(--border-subtle)" }}></div>
+                <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Or Sign In With Email</span>
+                <div style={{ flex: 1, height: "1px", backgroundColor: "var(--border-subtle)" }}></div>
+              </div>
+
+              <div className="auth-tabs">
+                <button
+                  className={`auth-tab-btn ${tab === "signin" ? "active" : ""}`}
+                  onClick={() => setTab("signin")}
+                >
+                  Sign In
+                </button>
+                <button
+                  className={`auth-tab-btn ${tab === "signup" ? "active" : ""}`}
+                  onClick={() => setTab("signup")}
+                >
+                  Create Account
+                </button>
+              </div>
+
+              <form onSubmit={handleCustomSubmit}>
+                <div className="input-group">
+                  <label className="input-label">Work Email</label>
+                  <input
+                    type="email"
+                    className="form-input"
+                    placeholder="recruiter@company.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+
+                <div className="input-group">
+                  <label className="input-label">Password</label>
+                  <div style={{ position: "relative" }}>
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      className="form-input"
+                      placeholder="••••••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      style={{ position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)", fontSize: "0.75rem" }}
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </button>
+                  </div>
+                </div>
+
+                <button type="submit" className="btn btn-primary" style={{ width: "100%", marginTop: "8px" }}>
+                  {tab === "signin" ? "Sign In to TalentPulse" : "Create Free Account"}
+                </button>
+              </form>
+            </div>
+
+            <div className="modal-footer" style={{ justifyContent: "space-between" }}>
+              <button
+                type="button"
+                className="btn btn-subtle btn-sm"
+                onClick={() => {
+                  onLogout();
+                  onClose();
+                }}
+              >
+                Log Out Current Session
+              </button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* ==========================================================================
+       9. Stripe Subscriptions & Billing Modal Component
+       ========================================================================== */
+    function BillingModal({ isOpen, onClose, currentPlan, onSelectPlan, plans }) {
+      const [billingCycle, setBillingCycle] = useState("monthly");
+      const [selectedPlanForCheckout, setSelectedPlanForCheckout] = useState(null);
+      const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+      const [paymentSuccessData, setPaymentSuccessData] = useState(null);
+
+      const [cardName, setCardName] = useState("Victor Doe");
+      const [cardNumber, setCardNumber] = useState("");
+      const [cardExpiry, setCardExpiry] = useState("");
+      const [cardCvc, setCardCvc] = useState("");
+
+      if (!isOpen) return null;
+
+      const handleFillTestCard = () => {
+        setCardNumber("4242 4242 4242 4242");
+        setCardExpiry("12/28");
+        setCardCvc("924");
+      };
+
+      const handleCardNumberChange = (e) => {
+        const cleaned = e.target.value.replace(/\D/g, "").slice(0, 16);
+        const formatted = cleaned.match(/.{1,4}/g)?.join(" ") || cleaned;
+        setCardNumber(formatted);
+      };
+
+      const handleExpiryChange = (e) => {
+        const cleaned = e.target.value.replace(/\D/g, "").slice(0, 4);
+        if (cleaned.length >= 2) {
+          setCardExpiry(`${cleaned.slice(0, 2)}/${cleaned.slice(2)}`);
+        } else {
+          setCardExpiry(cleaned);
+        }
+      };
+
+      const handleProcessPayment = (e) => {
+        e.preventDefault();
+        if (!cardNumber || !cardExpiry || !cardCvc) {
+          alert("Please enter payment details or click 'Auto-Fill Test Card'.");
+          return;
+        }
+
+        setIsProcessingPayment(true);
+
+        setTimeout(() => {
+          setIsProcessingPayment(false);
+          const chargeId = `ch_3O${Math.random().toString(36).substring(2, 10).toUpperCase()}`;
+          const invoiceId = `in_${Math.floor(100000 + Math.random() * 900000)}`;
+
+          setPaymentSuccessData({
+            plan: selectedPlanForCheckout,
+            chargeId: chargeId,
+            invoiceId: invoiceId,
+            amount: billingCycle === "monthly" ? selectedPlanForCheckout.priceMonthly : selectedPlanForCheckout.priceAnnually * 12,
+            cycle: billingCycle,
+            date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+          });
+
+          onSelectPlan(selectedPlanForCheckout.id);
+        }, 1200);
+      };
+
+      const handleCloseAll = () => {
+        setSelectedPlanForCheckout(null);
+        setPaymentSuccessData(null);
+        onClose();
+      };
+
+      return (
+        <div className="modal-overlay" onClick={handleCloseAll}>
+          <div className="modal-card wide" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <div className="modal-title">TalentPulse Subscription & Stripe Billing</div>
+                <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                  Current Plan: <strong style={{ color: "var(--primary)" }}>{currentPlan.name}</strong> • Powered by Stripe Billing
+                </div>
+              </div>
+              <button className="modal-close-btn" onClick={handleCloseAll} aria-label="Close modal">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+
+            <div className="modal-body">
+              {paymentSuccessData ? (
+                <div style={{ textAlign: "center", padding: "20px 10px", display: "flex", flexDirection: "column", alignItems: "center", gap: "16px" }}>
+                  <div style={{ width: "64px", height: "64px", borderRadius: "999px", backgroundColor: "var(--accent-emerald-subtle)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--accent-emerald)" }}>
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                      <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                    </svg>
+                  </div>
+
+                  <div>
+                    <h3 style={{ fontSize: "1.4rem", fontWeight: 800 }}>Payment Confirmed!</h3>
+                    <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", marginTop: "4px" }}>
+                      Your subscription to <strong>{paymentSuccessData.plan.name}</strong> is now fully active.
+                    </p>
+                  </div>
+
+                  <div style={{ width: "100%", maxWidth: "440px", backgroundColor: "var(--bg-subtle)", border: "1px solid var(--border-subtle)", borderRadius: "var(--radius-md)", padding: "18px", textAlign: "left", fontSize: "0.85rem", display: "flex", flexDirection: "column", gap: "8px" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ color: "var(--text-muted)" }}>Stripe Charge ID:</span>
+                      <span style={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}>{paymentSuccessData.chargeId}</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ color: "var(--text-muted)" }}>Invoice Reference:</span>
+                      <span style={{ fontFamily: "var(--font-mono)" }}>{paymentSuccessData.invoiceId}</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ color: "var(--text-muted)" }}>Amount Paid:</span>
+                      <span style={{ fontWeight: 700, color: "var(--accent-emerald)" }}>${paymentSuccessData.amount}.00 USD</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ color: "var(--text-muted)" }}>Payment Method:</span>
+                      <span>Visa ending in 4242</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between" }}>
+                      <span style={{ color: "var(--text-muted)" }}>Billing Date:</span>
+                      <span>{paymentSuccessData.date}</span>
+                    </div>
+                  </div>
+
+                  <button className="btn btn-primary" onClick={handleCloseAll} style={{ minWidth: "180px" }}>
+                    Return to Dashboard
+                  </button>
+                </div>
+              ) : selectedPlanForCheckout ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", backgroundColor: "var(--bg-subtle)", borderRadius: "var(--radius-md)" }}>
+                    <div>
+                      <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", textTransform: "uppercase" }}>Upgrading to:</div>
+                      <div style={{ fontWeight: 800, fontSize: "1.1rem" }}>{selectedPlanForCheckout.name} Plan</div>
+                    </div>
+                    <div style={{ textAlign: "right" }}>
+                      <div style={{ fontSize: "1.3rem", fontWeight: 800, color: "var(--primary)" }}>
+                        ${billingCycle === "monthly" ? selectedPlanForCheckout.priceMonthly : selectedPlanForCheckout.priceAnnually}/mo
+                      </div>
+                      <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                        Billed {billingCycle === "monthly" ? "monthly" : "annually"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleProcessPayment} className="stripe-form-container">
+                    <div className="stripe-badge-header">
+                      <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                        <svg width="34" height="20" viewBox="0 0 60 25" fill="#6366f1">
+                          <path d="M59.64 14.28h-8.06c.19 1.93 1.6 2.55 3.2 2.55 1.64 0 2.96-.37 4.05-.95l.48 2.22c-1.25.66-3 1.05-4.99 1.05-4.22 0-6.84-2.61-6.84-6.89 0-4.04 2.53-6.98 6.45-6.98 4.04 0 5.76 3.14 5.76 6.75 0 .8-.05 1.64-.05 2.3zm-7.98-2.22h4.51c-.08-1.54-.93-2.65-2.22-2.65-1.34 0-2.16 1.09-2.29 2.65zM41.6 8.52h3.81v10.37h-3.81zM41.6 4.77h3.81v2.85h-3.81zM34.78 12.35c0-1.89-1.2-2.73-2.68-2.73-1.42 0-2.58.91-2.95 1.88v6.79h-3.81V5.08h3.81v4.72c.98-1.09 2.34-1.52 3.8-1.52 3.03 0 5.64 2.07 5.64 5.86v7.15H34.8l-.02-8.94zM16.92 12.7c0-2.55 1.54-3.69 3.32-3.69 1.6 0 2.55.93 2.95 1.83V5.08h3.81v13.81H23.2v-1.41c-.91 1.09-2.18 1.65-3.64 1.65-3.08 0-5.74-2.34-5.74-6.43zm9.14.77v-1.12c-.37-.8-1.25-1.52-2.31-1.52-1.78 0-3.03 1.41-3.03 3.48 0 2.05 1.25 3.51 3.03 3.51 1.06 0 1.94-.72 2.31-1.52v-2.85zM6.9 11.23c-2.47-.69-3.26-1.17-3.26-2.15 0-.96.96-1.68 2.5-1.68 1.65 0 3.3.56 4.41 1.25l.8-2.42C10.05 5.56 8.16 5.08 6.14 5.08 2.63 5.08.13 6.97.13 10.06c0 3.35 2.55 4.36 5.34 5.05 2.55.64 3.4 1.28 3.4 2.37 0 1.06-1.04 1.81-2.76 1.81-1.99 0-4.04-.77-5.32-1.7l-.85 2.45c1.46.98 3.72 1.57 6.17 1.57 3.86 0 6.6-1.94 6.6-5.26 0-3.48-2.61-4.44-5.81-5.12z" />
+                        </svg>
+                        <span style={{ fontWeight: 600 }}>Stripe Secure Checkout</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleFillTestCard}
+                        className="btn btn-secondary btn-sm"
+                        style={{ fontSize: "0.72rem", padding: "4px 8px" }}
+                      >
+                        ⚡ Auto-Fill Test Card (4242)
+                      </button>
+                    </div>
+
+                    <div className="input-group" style={{ marginBottom: 0 }}>
+                      <label className="input-label">Cardholder Name</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        required
+                        value={cardName}
+                        onChange={(e) => setCardName(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="input-group" style={{ marginBottom: 0 }}>
+                      <label className="input-label">Card Information</label>
+                      <div className="stripe-card-inputs">
+                        <input
+                          type="text"
+                          className="form-input"
+                          placeholder="4242 4242 4242 4242"
+                          required
+                          value={cardNumber}
+                          onChange={handleCardNumberChange}
+                        />
+                        <input
+                          type="text"
+                          className="form-input"
+                          placeholder="MM/YY"
+                          required
+                          value={cardExpiry}
+                          onChange={handleExpiryChange}
+                        />
+                        <input
+                          type="text"
+                          className="form-input"
+                          placeholder="CVC"
+                          required
+                          maxLength="4"
+                          value={cardCvc}
+                          onChange={(e) => setCardCvc(e.target.value.replace(/\D/g, ""))}
+                        />
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", gap: "12px", alignItems: "center", justifyContent: "space-between", marginTop: "8px" }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => setSelectedPlanForCheckout(null)}
+                      >
+                        Back to Plans
+                      </button>
+
+                      <button
+                        type="submit"
+                        className="btn btn-primary"
+                        disabled={isProcessingPayment}
+                        style={{ minWidth: "160px" }}
+                      >
+                        {isProcessingPayment ? (
+                          <span>Processing Stripe Charge...</span>
+                        ) : (
+                          <span>
+                            Pay ${billingCycle === "monthly" ? selectedPlanForCheckout.priceMonthly : selectedPlanForCheckout.priceAnnually * 12}.00 USD
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              ) : (
+                <div>
+                  <div style={{ display: "flex", justifyContent: "center" }}>
+                    <div className="billing-cycle-segmented-toggle">
+                      <button
+                        type="button"
+                        className={`billing-segmented-btn ${billingCycle === "monthly" ? "active" : ""}`}
+                        onClick={() => setBillingCycle("monthly")}
+                      >
+                        Monthly Billing
+                      </button>
+                      <button
+                        type="button"
+                        className={`billing-segmented-btn ${billingCycle === "annually" ? "active" : ""}`}
+                        onClick={() => setBillingCycle("annually")}
+                      >
+                        <span>Annual Billing</span>
+                        <span className="billing-save-badge">Save 20%</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="plans-grid">
+                    {plans.map((p) => {
+                      const isCurrent = currentPlan.id === p.id;
+                      const price = billingCycle === "monthly" ? p.priceMonthly : p.priceAnnually;
+
+                      return (
+                        <div
+                          key={p.id}
+                          className={`plan-card ${p.featured ? "featured" : ""}`}
+                        >
+                          {p.badge && <span className="plan-card-badge">{p.badge}</span>}
+
+                          <div>
+                            <h4 style={{ fontSize: "1.2rem", fontWeight: 700 }}>{p.name}</h4>
+                            <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginTop: "4px" }}>
+                              {p.description}
+                            </p>
+                          </div>
+
+                          <div>
+                            <div style={{ display: "flex", alignItems: "baseline", gap: "4px" }}>
+                              <span className="plan-price-num">${price}</span>
+                              <span style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>/month</span>
+                            </div>
+                            {billingCycle === "annually" && p.priceAnnually > 0 && (
+                              <div style={{ fontSize: "0.72rem", color: "var(--accent-emerald)" }}>
+                                Billed annually (${p.priceAnnually * 12}/year)
+                              </div>
+                            )}
+                          </div>
+
+                          <ul className="plan-feature-list">
+                            {p.features.map((feat, idx) => (
+                              <li key={idx} className="plan-feature-item">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="2.5" style={{ flexShrink: 0 }}>
+                                  <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                                <span>{feat}</span>
+                              </li>
+                            ))}
+                          </ul>
+
+                          <div>
+                            {isCurrent ? (
+                              <button className="btn btn-secondary" disabled style={{ width: "100%", opacity: 0.7, cursor: "default" }}>
+                                Current Plan
+                              </button>
+                            ) : p.priceMonthly === 0 ? (
+                              <button
+                                className="btn btn-secondary"
+                                style={{ width: "100%" }}
+                                onClick={() => {
+                                  onSelectPlan(p.id);
+                                  handleCloseAll();
+                                }}
+                              >
+                                Downgrade to Free
+                              </button>
+                            ) : (
+                              <button
+                                className="btn btn-primary"
+                                style={{ width: "100%" }}
+                                onClick={() => setSelectedPlanForCheckout(p)}
+                              >
+                                Upgrade with Stripe
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={handleCloseAll}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* ==========================================================================
+       10. Main App Root Component
+       ========================================================================== */
+    function App() {
+      const [theme, setTheme] = useState(() => {
+        return localStorage.getItem("talentpulse_theme") || "dark";
+      });
+
+      const [candidates, setCandidates] = useState(() => {
+        const saved = localStorage.getItem("talentpulse_candidates");
+        if (saved) {
+          try { return JSON.parse(saved); } catch (e) { /* fallback */ }
+        }
+        return window.INITIAL_CANDIDATES || [];
+      });
+
+      const [currentUser, setCurrentUser] = useState(() => {
+        const saved = localStorage.getItem("talentpulse_user");
+        if (saved) {
+          try { return JSON.parse(saved); } catch (e) { /* fallback */ }
+        }
+        return {
+          id: "user-victor",
+          name: "Victor Doe",
+          role: "Lead Technical Recruiter",
+          avatar: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80",
+          planId: "plan_pro",
+          email: "victor.doe@talentpulse.io"
+        };
+      });
+
+      const [currentPlanId, setCurrentPlanId] = useState(() => {
+        return localStorage.getItem("talentpulse_plan") || "plan_pro";
+      });
+
+      const [activeNav, setActiveNav] = useState("pipeline");
+      const [searchQuery, setSearchQuery] = useState("");
+      const [departmentFilter, setDepartmentFilter] = useState("All");
+      const [stageFilter, setStageFilter] = useState("all");
+      const [viewMode, setViewMode] = useState("kanban");
+
+      const [selectedCandidate, setSelectedCandidate] = useState(null);
+      const [isAddCandidateOpen, setIsAddCandidateOpen] = useState(false);
+      const [isBillingOpen, setIsBillingOpen] = useState(false);
+      const [isAuthOpen, setIsAuthOpen] = useState(false);
+      const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+      const [toasts, setToasts] = useState([]);
+
+      const addToast = (title, message, type = "info") => {
+        const id = `toast-${Date.now()}-${Math.random()}`;
+        setToasts((prev) => [...prev, { id, title, message, type }]);
+        setTimeout(() => {
+          setToasts((prev) => prev.filter((t) => t.id !== id));
+        }, 4000);
+      };
+
+      const removeToast = (id) => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      };
+
+      useEffect(() => {
+        document.documentElement.setAttribute("data-theme", theme);
+        localStorage.setItem("talentpulse_theme", theme);
+      }, [theme]);
+
+      useEffect(() => {
+        localStorage.setItem("talentpulse_candidates", JSON.stringify(candidates));
+      }, [candidates]);
+
+      useEffect(() => {
+        localStorage.setItem("talentpulse_plan", currentPlanId);
+      }, [currentPlanId]);
+
+      useEffect(() => {
+        localStorage.setItem("talentpulse_user", JSON.stringify(currentUser));
+      }, [currentUser]);
+
+      useEffect(() => {
+        const handleKeyDown = (e) => {
+          if (e.key === "/" && document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "TEXTAREA") {
+            e.preventDefault();
+            const searchInput = document.querySelector(".search-input");
+            if (searchInput) searchInput.focus();
+          } else if (e.key === "Escape") {
+            setSelectedCandidate(null);
+            setIsAddCandidateOpen(false);
+            setIsBillingOpen(false);
+            setIsAuthOpen(false);
+          }
+        };
+        window.addEventListener("keydown", handleKeyDown);
+        return () => window.removeEventListener("keydown", handleKeyDown);
+      }, []);
+
+      const currentPlan = (window.PRICING_PLANS || []).find((p) => p.id === currentPlanId) || (window.PRICING_PLANS ? window.PRICING_PLANS[1] : { name: "Pro Recruiter", limits: { candidates: "Unlimited" } });
+
+      const handleToggleTheme = () => {
+        setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+      };
+
+      const handleAddCandidate = (newCandidate) => {
+        setCandidates((prev) => [newCandidate, ...prev]);
+        addToast("Candidate Added", `${newCandidate.name} was successfully added to Applied stage.`, "success");
+      };
+
+      const handleUpdateStage = (candidateId, newStage) => {
+        setCandidates((prev) =>
+          prev.map((c) => (c.id === candidateId ? { ...c, stage: newStage } : c))
+        );
+        if (selectedCandidate && selectedCandidate.id === candidateId) {
+          setSelectedCandidate((prev) => ({ ...prev, stage: newStage }));
+        }
+        const stageCapitalized = newStage.charAt(0).toUpperCase() + newStage.slice(1);
+        addToast("Stage Updated", `Candidate moved to ${stageCapitalized} stage.`, "info");
+      };
+
+      const handleMoveCandidateStage = (candidateId, newStage) => {
+        handleUpdateStage(candidateId, newStage);
+      };
+
+      const handleAddNote = (candidateId, noteObj) => {
+        setCandidates((prev) =>
+          prev.map((c) => {
+            if (c.id === candidateId) {
+              const updatedNotes = c.notes ? [noteObj, ...c.notes] : [noteObj];
+              return { ...c, notes: updatedNotes };
+            }
+            return c;
+          })
+        );
+        if (selectedCandidate && selectedCandidate.id === candidateId) {
+          setSelectedCandidate((prev) => ({
+            ...prev,
+            notes: prev.notes ? [noteObj, ...prev.notes] : [noteObj]
+          }));
+        }
+        addToast("Note Logged", "Hiring feedback saved to candidate file.", "success");
+      };
+
+      const handleSelectPlan = (planId) => {
+        setCurrentPlanId(planId);
+        const newPlan = (window.PRICING_PLANS || []).find((p) => p.id === planId);
+        if (newPlan) {
+          addToast("Subscription Activated", `You are now on the ${newPlan.name} Plan!`, "success");
+        }
+      };
+
+      const handleLogin = (user) => {
+        setCurrentUser(user);
+        if (user.planId) {
+          setCurrentPlanId(user.planId);
+        }
+        addToast("Session Switched", `Welcome back, ${user.name}!`, "info");
+      };
+
+      const handleLogout = () => {
+        const guestUser = {
+          id: "user-guest",
+          name: "Guest Recruiter",
+          role: "Guest User",
+          avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
+          planId: "plan_free",
+          email: "guest@talentpulse.io"
+        };
+        setCurrentUser(guestUser);
+        setCurrentPlanId("plan_free");
+        addToast("Logged Out", "Signed out of session. Switched to Guest role.", "warning");
+      };
+
+      const handleExportCSV = () => {
+        if (!candidates || candidates.length === 0) {
+          addToast("Export Failed", "No candidates to export.", "warning");
+          return;
+        }
+
+        const headers = ["ID", "Name", "Role", "Department", "Stage", "Match Score (%)", "Experience", "Salary Expectation", "Email", "Phone", "Location", "Skills"];
+        const rows = candidates.map((c) => [
+          c.id,
+          `"${c.name}"`,
+          `"${c.role}"`,
+          `"${c.department}"`,
+          `"${c.stage}"`,
+          c.matchScore,
+          `"${c.experience}"`,
+          `"${c.salaryExpectation}"`,
+          `"${c.email}"`,
+          `"${c.phone}"`,
+          `"${c.location}"`,
+          `"${c.skills.join(", ")}"`
+        ]);
+
+        const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `talentpulse_candidates_${new Date().toISOString().slice(0, 10)}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        addToast("Export Complete", "Candidate pipeline downloaded as CSV file.", "success");
+      };
+
+      return (
+        <div className="app-layout">
+          <ToastContainer toasts={toasts} onDismiss={removeToast} />
+
+          <Sidebar
+            activeNav={activeNav}
+            onSelectNav={(nav) => {
+              setActiveNav(nav);
+              setMobileSidebarOpen(false);
+            }}
+            candidatesCount={candidates.length}
+            currentPlan={currentPlan}
+            onOpenBilling={() => setIsBillingOpen(true)}
+            mobileOpen={mobileSidebarOpen}
+            onCloseMobile={() => setMobileSidebarOpen(false)}
+          />
+
+          <div className="app-main">
+            <Navbar
+              currentTheme={theme}
+              onToggleTheme={handleToggleTheme}
+              currentUser={currentUser}
+              currentPlan={currentPlan}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              onOpenBilling={() => setIsBillingOpen(true)}
+              onOpenAuth={() => setIsAuthOpen(true)}
+              onToggleMobileSidebar={() => setMobileSidebarOpen(!mobileSidebarOpen)}
+            />
+
+            <main className="dashboard-content">
+              {activeNav === "pipeline" && (
+                <React.Fragment>
+                  <Metrics
+                    candidates={candidates}
+                    onOpenAddCandidate={() => setIsAddCandidateOpen(true)}
+                    onExportCSV={handleExportCSV}
+                  />
+
+                  <Pipeline
+                    candidates={candidates}
+                    searchQuery={searchQuery}
+                    onSearchChange={setSearchQuery}
+                    departmentFilter={departmentFilter}
+                    onDepartmentChange={setDepartmentFilter}
+                    stageFilter={stageFilter}
+                    onStageChange={setStageFilter}
+                    viewMode={viewMode}
+                    onViewModeChange={setViewMode}
+                    onSelectCandidate={setSelectedCandidate}
+                    onMoveCandidateStage={handleMoveCandidateStage}
+                  />
+                </React.Fragment>
+              )}
+
+              {activeNav === "interviews" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                  <div className="content-header">
+                    <div className="header-title-area">
+                      <h1>Scheduled Interview Sessions</h1>
+                      <div className="header-subtitle">Upcoming technical screens, panel debriefs, and executive reviews.</div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "16px" }}>
+                    {[
+                      { name: "Sarah Jenkins", role: "Staff Frontend Engineer", avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=400&q=80", type: "Executive Fit", time: "Today, 2:00 PM EST", interviewer: "Jordan Taylor" },
+                      { name: "Amara Okafor", role: "Senior Full-Stack Engineer", avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80", type: "Technical Screen", time: "Tomorrow, 11:00 AM EST", interviewer: "Victor Doe" },
+                      { name: "Elena Rostova", role: "Engineering Manager", avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=400&q=80", type: "Cross-Functional Panel", time: "Nov 11, 3:30 PM EST", interviewer: "Leadership Committee" },
+                      { name: "Maya Patel", role: "QA Automation Lead", avatar: "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&w=400&q=80", type: "Live Coding Screen", time: "Nov 12, 1:00 PM EST", interviewer: "Victor Doe" }
+                    ].map((item, idx) => (
+                      <div key={idx} className="glass-panel" style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                          <img src={item.avatar} alt={item.name} style={{ width: "48px", height: "48px", borderRadius: "999px", objectFit: "cover" }} />
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: "1rem" }}>{item.name}</div>
+                            <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>{item.role}</div>
+                          </div>
+                        </div>
+                        <div style={{ padding: "10px", backgroundColor: "var(--bg-subtle)", borderRadius: "var(--radius-md)", fontSize: "0.85rem" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
+                            <span style={{ color: "var(--text-muted)" }}>Session:</span>
+                            <span style={{ fontWeight: 600 }}>{item.type}</span>
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
+                            <span style={{ color: "var(--text-muted)" }}>Time:</span>
+                            <span style={{ color: "var(--primary)", fontWeight: 600 }}>{item.time}</span>
+                          </div>
+                          <div style={{ display: "flex", justifyContent: "space-between" }}>
+                            <span style={{ color: "var(--text-muted)" }}>Lead Interviewer:</span>
+                            <span>{item.interviewer}</span>
+                          </div>
+                        </div>
+                        <button className="btn btn-primary btn-sm" onClick={() => addToast("Meeting Link", "Google Meet room opened in new tab.", "info")}>
+                          Join Video Room
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {activeNav === "analytics" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                  <div className="content-header">
+                    <div className="header-title-area">
+                      <h1>Hiring Velocity & Analytics</h1>
+                      <div className="header-subtitle">Insights into recruiting throughput, pipeline conversion rates, and sourcing channels.</div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "18px" }}>
+                    <div className="glass-panel" style={{ padding: "22px" }}>
+                      <div style={{ fontSize: "0.85rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Pass-Through Rate</div>
+                      <div style={{ fontSize: "2rem", fontWeight: 800, margin: "10px 0" }}>68.4%</div>
+                      <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>Candidates advancing from initial screen to tech panel.</p>
+                    </div>
+                    <div className="glass-panel" style={{ padding: "22px" }}>
+                      <div style={{ fontSize: "0.85rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Average Cost Per Hire</div>
+                      <div style={{ fontSize: "2rem", fontWeight: 800, margin: "10px 0", color: "var(--accent-emerald)" }}>$3,420</div>
+                      <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>42% lower than external recruiter agency benchmark.</p>
+                    </div>
+                    <div className="glass-panel" style={{ padding: "22px" }}>
+                      <div style={{ fontSize: "0.85rem", color: "var(--text-muted)", textTransform: "uppercase", fontWeight: 700 }}>Top Sourcing Channel</div>
+                      <div style={{ fontSize: "2rem", fontWeight: 800, margin: "10px 0", color: "var(--primary)" }}>LinkedIn & GitHub</div>
+                      <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>58% of hired engineering candidates sourced organically.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeNav === "team" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+                  <div className="content-header">
+                    <div className="header-title-area">
+                      <h1>Hiring Committee & Reviewers</h1>
+                      <div className="header-subtitle">Real hiring leads evaluating technical candidates across teams.</div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "18px" }}>
+                    {[
+                      { name: "Victor Doe", role: "Lead Technical Recruiter", avatar: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80", reviews: 42, rating: "4.9/5" },
+                      { name: "Jordan Taylor", role: "VP of Engineering", avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80", reviews: 29, rating: "5.0/5" },
+                      { name: "Elena Rostova", role: "Engineering Manager", avatar: "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=400&q=80", reviews: 36, rating: "4.8/5" },
+                      { name: "Marcus Vance", role: "Platform Architect", avatar: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80", reviews: 19, rating: "4.9/5" }
+                    ].map((member, idx) => (
+                      <div key={idx} className="glass-panel" style={{ padding: "20px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "12px" }}>
+                        <img src={member.avatar} alt={member.name} style={{ width: "70px", height: "70px", borderRadius: "999px", objectFit: "cover", border: "2px solid var(--primary)" }} />
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: "1.05rem" }}>{member.name}</div>
+                          <div style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>{member.role}</div>
+                        </div>
+                        <div style={{ width: "100%", padding: "10px", backgroundColor: "var(--bg-subtle)", borderRadius: "var(--radius-md)", display: "flex", justifyContent: "space-around", fontSize: "0.8rem" }}>
+                          <div>
+                            <div style={{ fontWeight: 700 }}>{member.reviews}</div>
+                            <div style={{ color: "var(--text-muted)" }}>Interviews</div>
+                          </div>
+                          <div>
+                            <div style={{ fontWeight: 700, color: "var(--accent-emerald)" }}>{member.rating}</div>
+                            <div style={{ color: "var(--text-muted)" }}>Avg Score</div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </main>
+          </div>
+
+          <CandidateDrawer
+            candidate={selectedCandidate}
+            currentUser={currentUser}
+            onClose={() => setSelectedCandidate(null)}
+            onUpdateStage={handleUpdateStage}
+            onAddNote={handleAddNote}
+          />
+
+          <AddCandidateModal
+            isOpen={isAddCandidateOpen}
+            onClose={() => setIsAddCandidateOpen(false)}
+            onAddCandidate={handleAddCandidate}
+          />
+
+          <AuthModal
+            isOpen={isAuthOpen}
+            onClose={() => setIsAuthOpen(false)}
+            currentUser={currentUser}
+            onLogin={handleLogin}
+            onLogout={handleLogout}
+          />
+
+          <BillingModal
+            isOpen={isBillingOpen}
+            onClose={() => setIsBillingOpen(false)}
+            currentPlan={currentPlan}
+            plans={window.PRICING_PLANS || []}
+            onSelectPlan={handleSelectPlan}
+          />
+        </div>
+      );
+    }
+
+    // Mount Application into Root
+    const rootElement = document.getElementById("root");
+    if (rootElement) {
+      const root = ReactDOM.createRoot(rootElement);
+      root.render(<App />);
+    }
+  </script>
+</body>
+</html>
